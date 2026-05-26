@@ -69,6 +69,15 @@
       cloudsVisible = false;
       checkbox.checked = false;
     }
+
+    // TG WebApp Back Button logic
+    if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.BackButton) {
+      window.Telegram.WebApp.BackButton.offClick();
+      window.Telegram.WebApp.BackButton.show();
+      window.Telegram.WebApp.BackButton.onClick(() => {
+        closeSidebar();
+      });
+    }
     
     const statusBadge = `<span class="badge badge--${esc(it.marker_status)}">${esc(statusLabel[it.marker_status] || it.marker_status)}</span>`;
     const iconSvg = makeSvg(it.phenomenon.icon_lucide, "side-card__ico", 22);
@@ -146,14 +155,21 @@
     });
   }
 
-  closeBtn?.addEventListener("click", () => {
+  function closeSidebar() {
     sidebar.classList.add("sidebar--hidden");
+    if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.BackButton) {
+      window.Telegram.WebApp.BackButton.hide();
+    }
+  }
+
+  closeBtn?.addEventListener("click", () => {
+    closeSidebar();
   });
 
   // Close sidebar on ESC key
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !sidebar.classList.contains("sidebar--hidden")) {
-      sidebar.classList.add("sidebar--hidden");
+      closeSidebar();
     }
   });
 
@@ -162,7 +178,7 @@
     if (!sidebar.classList.contains("sidebar--hidden") && 
         !sidebar.contains(e.target) && 
         !e.target.closest(".mk")) {
-      sidebar.classList.add("sidebar--hidden");
+      closeSidebar();
     }
   });
 

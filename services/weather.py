@@ -53,7 +53,7 @@ async def rain_hint(lat: float, lon: float, hours_ahead: int = 12) -> WeatherHin
         return WeatherHint(None, "без существенных осадков в ближайшие часы")
 
     return WeatherHint(
-        "Возможны осадки в этом районе в ближайшие часы — проверьте прогноз перед выезддом.",
+        "Возможны осадки в этом районе в ближайшие часы — проверьте прогноз перед выездом.",
         ", ".join(rainy[:3]),
     )
 

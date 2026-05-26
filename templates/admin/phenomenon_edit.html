@@ -10,6 +10,7 @@
 </section>
 
 <form class="filters" method="post" action="{{ '/admin/phenomena/' ~ row.id ~ '/edit' if row else '/admin/phenomena/new' }}" style="display:block;max-width:640px;margin-top:1.25rem">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem">
     <label>
       <span class="filters__lab">Slug (для URL и бота)</span>

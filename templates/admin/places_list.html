@@ -36,6 +36,7 @@
         <td>
           <a class="btn btn--small btn--ghost" href="/admin/places/{{ r.id }}/edit">Изменить</a>
           <form method="post" action="/admin/places/{{ r.id }}/delete" style="display:inline;margin-left:0.35rem" onsubmit="return confirm('Удалить место и связанные события?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <button type="submit" class="btn btn--small btn--danger">Удалить</button>
           </form>
         </td>

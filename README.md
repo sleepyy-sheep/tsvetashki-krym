@@ -38,7 +38,8 @@ DATABASE_URL=sqlite:///./data/tsvetashki.db
 # Опциональные
 OPENWEATHER_API_KEY=
 TELEGRAM_BOT_TOKEN=
-BASE_URL=http://localhost:8000
+WEBSITE_URL=http://localhost:8000
+POSTGRES_PASSWORD=
 ```
 
 ---
@@ -148,6 +149,35 @@ docker compose down
 
 ---
 
+## 🗄️ Миграции базы данных (Alembic)
+
+В проекте используется **Alembic** для управления миграциями базы данных. 
+
+При локальном запуске (по умолчанию с SQLite) таблицы базы данных создаются автоматически при старте. При работе с PostgreSQL (через Docker Compose) настоятельно рекомендуется использовать механизм миграций.
+
+### Применение существующих миграций:
+```bash
+python -m alembic upgrade head
+```
+
+### Создание новой миграции (после изменения моделей в `models.py`):
+```bash
+python -m alembic revision --autogenerate -m "описание_изменений"
+```
+
+---
+
+## 🧪 Тестирование
+
+В проекте настроены автоматические тесты (используется фреймворк `pytest`).
+
+Для запуска тестов выполните команду:
+```bash
+python -m pytest
+```
+
+---
+
 ## 🤖 Telegram Бот
 
 ### Команды
@@ -185,35 +215,42 @@ docker compose down
 ```text
 tsvetashki-krym/
 │
+├── alembic/              # Миграции базы данных (Alembic)
+│   ├── env.py            # Конфигурационный скрипт Alembic
+│   └── versions/         # Файлы версий миграций
+│
 ├── routers/              # Маршруты FastAPI (admin, api, pages)
 ├── services/             # Бизнес-логика (weather, forecast, icon_map)
-├── static/               # Статические файлы
-│   ├── css/              # Стили
-│   ├── js/               # JavaScript (theme, petals, fireflies, map)
-│   └── img/              # Изображения
+├── static/               # Статические файлы (PWA manifest, css, js, img)
+│   ├── manifest.json     # Манифест Web App
+│   ├── css/              # Стили (с поддержкой тем и анимаций)
+│   └── js/               # JavaScript (theme, petals, fireflies, map)
 ├── templates/            # HTML шаблоны (Jinja2)
-│   ├── admin/            # Админ-панель
-│   ├── base.html         # Базовый шаблон
-│   ├── feed.html         # Лента событий
-│   ├── map.html          # Карта
-│   └── phenomenon.html   # Страница явления
-├── telegram_bot/         # Telegram бот
-│   ├── bot.py            # Основная логика бота
-│   └── notification_worker.py  # Отправка уведомлений
-├── utils/                # Утилиты (dates)
-├── data/                 # База данных
-├── docs/                 # Документация разработки
+├── telegram_bot/         # Модульный Telegram бот
+│   ├── bot.py            # Запуск бота (точка входа)
+│   ├── handlers.py       # Обработчики команд и диалогов
+│   ├── notifications.py  # Логика отправки уведомлений
+│   ├── utils.py          # Вспомогательные функции
+│   └── notification_worker.py  # Скрипт периодической рассылки
+├── utils/                # Утилиты (dates, limiter)
+│   ├── dates.py          # Работа с датами
+│   └── limiter.py        # Настройка лимитера запросов (SlowAPI)
+├── data/                 # Локальная база данных (SQLite)
+├── tests/                # Автоматические тесты (pytest)
 ├── scripts/              # Вспомогательные скрипты
-│   └── seed.py           # Наполнение тестовыми данными
+│   ├── seed.py           # Заполнение базы тестовыми данными
+│   └── seed.json         # Тестовые данные для заполнения
 │
-├── main.py               # Точка входа приложения
-├── models.py             # Модели базы данных (SQLAlchemy)
-├── database.py           # Настройка подключения к БД
-│
+├── main.py               # Главная точка входа приложения FastAPI
+├── models.py             # Модели базы данных SQLAlchemy
+├── database.py           # Настройка подключения к БД и патчи схем
+├── schemas.py            # Pydantic схемы валидации
+├── alembic.ini           # Конфигурация Alembic
+├── pyproject.toml        # Конфигурация pytest и ruff
 ├── requirements.txt      # Зависимости Python
-├── docker-compose.yml    # Конфигурация Docker
+├── docker-compose.yml    # Конфигурация Docker Compose
 ├── Dockerfile            # Docker образ
-├── .env.example          # Пример переменных окружения
+├── .env.example          # Шаблон для переменных окружения
 └── README.md             # Этот файл
 ```
 

@@ -13,9 +13,17 @@ from models import Event, Phenomenon, Place, Subscription
 from routers.api import _event_query, _serialize_event
 from services.forecast import forecast_from_history
 from services.icon_map import lucide_icon_for_phenomenon
+from utils.limiter import limiter
 from utils.dates import timers_for_phases
+from pydantic import TypeAdapter, ValidationError, EmailStr
 
-templates = Jinja2Templates(directory="templates")
+def add_csrf_token(request: Request):
+    if "csrf_token" not in request.session:
+        import secrets
+        request.session["csrf_token"] = secrets.token_hex(32)
+    return {"csrf_token": request.session["csrf_token"]}
+
+templates = Jinja2Templates(directory="templates", context_processors=[add_csrf_token])
 router = APIRouter(tags=["pages"])
 
 
@@ -162,16 +170,32 @@ async def phenomenon_page(slug: str, request: Request, db: Session = Depends(get
 
 
 @router.post("/subscribe")
+@limiter.limit("5/minute")
 async def subscribe_form(
     request: Request,
     email: str = Form(...),
     phenomenon_id: int = Form(...),
     db: Session = Depends(get_db),
 ):
-    email = email.strip().lower()
+    try:
+        email = TypeAdapter(EmailStr).validate_python(email.strip().lower())
+        email_valid = True
+    except ValidationError:
+        email_valid = False
+
     ph = db.get(Phenomenon, phenomenon_id)
-    if ph and "@" in email:
-        db.add(Subscription(email=email, phenomenon_id=phenomenon_id, active=True))
-        db.commit()
+    if ph and email_valid:
+        # Check duplicate
+        existing = db.scalars(
+            select(Subscription).where(
+                Subscription.email == email,
+                Subscription.phenomenon_id == phenomenon_id,
+            )
+        ).first()
+        if not existing:
+            db.add(Subscription(email=email, phenomenon_id=phenomenon_id, active=True))
+            db.commit()
     referer = request.headers.get("referer") or "/"
-    return RedirectResponse(url=referer, status_code=303)
+    # Add flash message via query param
+    sep = "&" if "?" in referer else "?"
+    return RedirectResponse(url=f"{referer}{sep}_subscribed=1", status_code=303)

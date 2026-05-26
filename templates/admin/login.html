@@ -13,6 +13,7 @@
     <p class="empty" style="color:#8a2f2f">{{ error }}</p>
     {% endif %}
     <form method="post" action="/admin/login" class="filters" style="display:block">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <label>Пароль
         <input type="password" name="password" required autocomplete="current-password">
       </label>

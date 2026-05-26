@@ -13,6 +13,7 @@
 </section>
 
 <form class="filters" method="post" action="{{ '/admin/places/' ~ row.id ~ '/edit' if row else '/admin/places/new' }}" style="display:block;max-width:680px;margin-top:1.25rem">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <label>
     <span class="filters__lab">Название места</span>
     <input type="text" name="name" required value="{{ row.name if row else '' }}" placeholder="Например: Тургеневка (лавандовые поля)">

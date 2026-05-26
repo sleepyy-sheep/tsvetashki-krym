@@ -24,6 +24,7 @@
 <section class="section section--soft" style="margin-top:1.25rem">
   <h3 class="section__h"><i data-lucide="calendar-plus" class="section__ico"></i>Новое событие</h3>
   <form class="filters" method="post" action="/admin/events/new" style="display:block;max-width:720px;margin-top:0.75rem">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem">
       <label>
         <span class="filters__lab">Явление</span>
@@ -96,6 +97,7 @@
         <td>
           <a class="btn btn--small btn--ghost" href="/admin/events/{{ r.id }}/edit">Изменить</a>
           <form method="post" action="/admin/events/{{ r.id }}/delete" style="display:inline;margin-left:0.35rem" onsubmit="return confirm('Удалить событие?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <button type="submit" class="btn btn--small btn--danger">Удалить</button>
           </form>
         </td>

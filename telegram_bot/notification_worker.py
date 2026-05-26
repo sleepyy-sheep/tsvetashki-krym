@@ -9,7 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from aiogram import Bot
-from telegram_bot.bot import notification_service
+from telegram_bot.notifications import NotificationService
 
 
 async def run_once():
@@ -18,14 +18,14 @@ async def run_once():
     if not token:
         print("TELEGRAM_BOT_TOKEN не задан")
         sys.exit(1)
-    
+
     bot = Bot(token=token)
-    notification_service.bot = bot
-    
+    service = NotificationService(bot)
+
     print("Запуск проверки уведомлений...")
-    await notification_service.check_and_notify()
+    await service.check_and_notify()
     print("Проверка завершена")
-    
+
     await bot.session.close()
 
 

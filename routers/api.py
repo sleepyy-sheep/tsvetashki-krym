@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, joinedload
 
@@ -12,6 +12,17 @@ from models import Event, Phenomenon, Place, Subscription
 from services.forecast import forecast_from_history, marker_status
 from services.icon_map import lucide_icon_for_phenomenon
 from services.weather import rain_hint, get_weather_details
+import schemas
+from pydantic import TypeAdapter, ValidationError, EmailStr
+from utils.limiter import limiter
+
+KIND_RU_MAP = {
+    "flowering": "Цветение",
+    "visual": "Визуальное",
+    "harvest": "Урожай",
+    "animals": "Животные",
+    "activity": "Событие",
+}
 
 router = APIRouter(prefix="/api", tags=["api"])
 
@@ -20,15 +31,6 @@ def _serialize_event(e: Event, today: date) -> dict[str, Any]:
     ph = e.phenomenon
     pl = e.place
     fc = forecast_from_history(e.phase_history, today.year)
-    
-    # Перевод типа явления
-    kind_ru_map = {
-        "flowering": "Цветение",
-        "visual": "Визуальное",
-        "harvest": "Урожай",
-        "animals": "Животные",
-        "activity": "Событие",
-    }
     
     return {
         "id": e.id,
@@ -42,7 +44,7 @@ def _serialize_event(e: Event, today: date) -> dict[str, Any]:
             "slug": ph.slug,
             "name": ph.name,
             "kind": ph.kind,
-            "kind_ru": kind_ru_map.get(ph.kind, ph.kind),
+            "kind_ru": KIND_RU_MAP.get(ph.kind, ph.kind),
             "category": ph.category,
             "icon_lucide": lucide_icon_for_phenomenon(ph),
             "main_photo_url": ph.main_photo_url or None,
@@ -132,7 +134,7 @@ def _event_query(
     return stmt
 
 
-@router.get("/events")
+@router.get("/events", response_model=schemas.EventListResponse)
 async def list_events(
     db: Session = Depends(get_db),
     feed: bool = Query(True, description="Только «сейчас» и ближайшие 7 дней"),
@@ -144,6 +146,8 @@ async def list_events(
     slug: str | None = None,
     month: int | None = Query(None, ge=1, le=12),
     q: str | None = None,
+    limit: int = Query(100, ge=1, le=500, description="Макс. кол-во результатов"),
+    offset: int = Query(0, ge=0, description="Смещение для пагинации"),
 ):
     today = date.today()
     if sort not in ("start", "peak", "end", "place", "name"):
@@ -171,11 +175,17 @@ async def list_events(
     else:
         stmt = stmt.order_by(Phenomenon.name)
 
+    stmt = stmt.offset(offset).limit(limit)
     events = db.scalars(stmt).unique().all()
-    return {"today": today.isoformat(), "items": [_serialize_event(e, today) for e in events]}
+    return {
+        "today": today.isoformat(),
+        "items": [_serialize_event(e, today) for e in events],
+        "limit": limit,
+        "offset": offset,
+    }
 
 
-@router.get("/events/map")
+@router.get("/events/map", response_model=schemas.MapEventsResponse)
 async def map_events(db: Session = Depends(get_db)):
     today = date.today()
     stmt = (
@@ -187,7 +197,7 @@ async def map_events(db: Session = Depends(get_db)):
     return {"today": today.isoformat(), "items": [_serialize_event(e, today) for e in events]}
 
 
-@router.get("/phenomena/{slug}")
+@router.get("/phenomena/{slug}", response_model=schemas.PhenomenonDetailResponse)
 async def get_phenomenon(slug: str, db: Session = Depends(get_db)):
     ph = db.scalars(select(Phenomenon).where(Phenomenon.slug == slug)).first()
     if not ph:
@@ -209,6 +219,7 @@ async def get_phenomenon(slug: str, db: Session = Depends(get_db)):
             "slug": ph.slug,
             "name": ph.name,
             "kind": ph.kind,
+            "kind_ru": KIND_RU_MAP.get(ph.kind, ph.kind),
             "category": ph.category,
             "description": ph.description,
             "typical_season": ph.typical_season,
@@ -234,7 +245,7 @@ async def get_phenomenon(slug: str, db: Session = Depends(get_db)):
     }
 
 
-@router.get("/filters/meta")
+@router.get("/filters/meta", response_model=schemas.FiltersMetaResponse)
 async def filters_meta(db: Session = Depends(get_db)):
     regions = db.scalars(select(Place.region).distinct().where(Place.region.isnot(None))).all()
     kinds = db.scalars(select(Phenomenon.kind).distinct()).all()
@@ -248,7 +259,7 @@ async def filters_meta(db: Session = Depends(get_db)):
     }
 
 
-@router.get("/filters/subregions")
+@router.get("/filters/subregions", response_model=schemas.SubregionsResponse)
 async def subregions_by_region(region: str | None = None, db: Session = Depends(get_db)):
     """Возвращает подрегионы для выбранного региона (или все, если регион не указан)."""
     stmt = select(Place.subregion).distinct().where(Place.subregion.isnot(None))
@@ -258,7 +269,7 @@ async def subregions_by_region(region: str | None = None, db: Session = Depends(
     return {"subregions": sorted([s for s in subs if s])}
 
 
-@router.get("/weather/hint")
+@router.get("/weather/hint", response_model=schemas.WeatherHintResponse)
 async def weather_hint(lat: float, lon: float):
     hint = await rain_hint(lat, lon)
     details = await get_weather_details(lat, lon)
@@ -291,7 +302,7 @@ async def weather_hint(lat: float, lon: float):
     }
 
 
-@router.get("/sun-times")
+@router.get("/sun-times", response_model=schemas.SunTimesResponse)
 async def get_sun_times(lat: float, lon: float):
     """Get sunrise and sunset times from OpenWeather API"""
     import os
@@ -323,19 +334,31 @@ async def get_sun_times(lat: float, lon: float):
         raise HTTPException(500, f"Failed to fetch sun times: {str(e)}")
 
 
-@router.post("/subscribe")
+@router.post("/subscribe", response_model=schemas.SubscribeResponse)
+@limiter.limit("5/minute")
 async def subscribe(
+    request: Request,
     email: str,
     phenomenon_id: int,
     db: Session = Depends(get_db),
 ):
-    email = email.strip().lower()
-    if "@" not in email or len(email) < 5:
+    try:
+        email = TypeAdapter(EmailStr).validate_python(email.strip().lower())
+    except ValidationError:
         raise HTTPException(400, "Некорректный email")
     ph = db.get(Phenomenon, phenomenon_id)
     if not ph:
         raise HTTPException(404, "Явление не найдено")
+    # Check for existing subscription
+    existing = db.scalars(
+        select(Subscription).where(
+            Subscription.email == email,
+            Subscription.phenomenon_id == phenomenon_id,
+        )
+    ).first()
+    if existing:
+        return {"ok": True, "message": "Вы уже подписаны на это явление."}
     sub = Subscription(email=email, phenomenon_id=phenomenon_id, active=True)
     db.add(sub)
     db.commit()
-    return {"ok": True, "message": "Подписка сохранена (демо: без писем)."}
+    return {"ok": True, "message": "Подписка сохранена."}

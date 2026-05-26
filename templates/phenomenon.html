@@ -171,6 +171,7 @@
           <i data-lucide="bell" class="phenom-section__ico lucide-icon"></i>Уведомления
         </h2>
         <form class="subform" method="post" action="/subscribe">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="phenomenon_id" value="{{ p.id }}">
           <input type="email" name="email" required placeholder="Ваш email" autocomplete="email">
           <button type="submit" class="btn">Подписаться</button>

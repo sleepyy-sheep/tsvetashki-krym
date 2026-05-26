@@ -13,8 +13,15 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from models import Event, Phenomenon, Place, Subscription, TelegramWatch
+from utils.limiter import limiter
 
-templates = Jinja2Templates(directory="templates")
+def add_csrf_token(request: Request):
+    if "csrf_token" not in request.session:
+        import secrets
+        request.session["csrf_token"] = secrets.token_hex(32)
+    return {"csrf_token": request.session["csrf_token"]}
+
+templates = Jinja2Templates(directory="templates", context_processors=[add_csrf_token])
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "dreamteam")
@@ -36,6 +43,7 @@ async def login_form(request: Request):
 
 
 @router.post("/login")
+@limiter.limit("5/minute")
 async def login_post(request: Request, password: str = Form(...)):
     if password == ADMIN_PASSWORD:
         request.session["admin"] = True
@@ -76,7 +84,7 @@ async def dashboard(request: Request, db: Session = Depends(get_db)):
 async def list_phenomena(
     request: Request,
     db: Session = Depends(get_db),
-    sort: str = Query("id", regex="^(id|name|slug|kind)$"),
+    sort: str = Query("id", pattern="^(id|name|slug|kind)$"),
 ):
     redir = _check(request)
     if redir:
@@ -233,7 +241,7 @@ async def delete_phenomenon(request: Request, pid: int, db: Session = Depends(ge
 async def list_places(
     request: Request,
     db: Session = Depends(get_db),
-    sort: str = Query("id", regex="^(id|name|region)$"),
+    sort: str = Query("id", pattern="^(id|name|region)$"),
 ):
     redir = _check(request)
     if redir:
@@ -359,7 +367,7 @@ def _parse_json_list(raw: str) -> list[dict[str, Any]] | None:
 async def list_events_admin(
     request: Request,
     db: Session = Depends(get_db),
-    sort: str = Query("start_desc", regex="^(id|start_desc|start_asc|phenomenon|place)$"),
+    sort: str = Query("start_desc", pattern="^(id|start_desc|start_asc|phenomenon|place)$"),
 ):
     redir = _check(request)
     if redir:

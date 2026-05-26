@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import (
     JSON,
@@ -78,10 +78,14 @@ class Subscription(Base):
     id = Column(Integer, primary_key=True, index=True)
     email = Column(String(254), nullable=False, index=True)
     phenomenon_id = Column(Integer, ForeignKey("phenomena.id"), nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     active = Column(Boolean, default=True)
 
     phenomenon = relationship("Phenomenon")
+
+    __table_args__ = (
+        UniqueConstraint("email", "phenomenon_id", name="uq_subscription_email_phenomenon"),
+    )
 
 
 class TelegramWatch(Base):
@@ -95,6 +99,6 @@ class TelegramWatch(Base):
     id = Column(Integer, primary_key=True, index=True)
     chat_id = Column(BigInteger, nullable=False, index=True)
     phenomenon_id = Column(Integer, ForeignKey("phenomena.id"), nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     phenomenon = relationship("Phenomenon")

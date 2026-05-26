@@ -144,6 +144,54 @@
     }
   }
 
+  // Update theme toggle button text with time to sunrise/sunset
+  function updateThemeButtonText() {
+    const textElement = document.getElementById('themeToggleText');
+    if (!textElement) return;
+
+    if (!sunTimes) {
+      textElement.textContent = '';
+      return;
+    }
+
+    const now = Date.now();
+    const { sunrise, sunset } = sunTimes;
+    let timeDiff = 0;
+    let isDay = true;
+
+    // Night condition: past sunset or before sunrise
+    if (now >= sunset || now < sunrise) {
+      isDay = false;
+      if (now < sunrise) {
+        timeDiff = sunrise - now;
+      } else {
+        // sunrise of next day (add 24 hours to today's sunrise)
+        timeDiff = (sunrise + 24 * 60 * 60 * 1000) - now;
+      }
+    } else {
+      isDay = true;
+      timeDiff = sunset - now;
+    }
+
+    timeDiff = Math.max(0, timeDiff);
+
+    const totalMinutes = Math.floor(timeDiff / (1000 * 60));
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+
+    let timeStr = '';
+    if (hours > 0) {
+      timeStr += `${hours}ч `;
+    }
+    timeStr += `${minutes}м`;
+
+    if (isDay) {
+      textElement.textContent = `До заката: ${timeStr}`;
+    } else {
+      textElement.textContent = `До восхода: ${timeStr}`;
+    }
+  }
+
   // Initialize theme
   async function initTheme() {
     autoThemeEnabled = isAutoThemeEnabled();
@@ -159,9 +207,15 @@
       const savedTheme = getSavedTheme();
       applyTheme(savedTheme);
     }
+
+    // Update button text immediately
+    updateThemeButtonText();
     
-    // Check every minute for theme changes
-    setInterval(applyAutoTheme, 60000);
+    // Check every minute for theme changes and update text
+    setInterval(() => {
+      applyAutoTheme();
+      updateThemeButtonText();
+    }, 60000);
   }
 
   // Event listeners

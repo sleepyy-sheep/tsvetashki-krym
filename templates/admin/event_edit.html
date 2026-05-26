@@ -4,6 +4,7 @@
 <h1 class="h1">Редактирование события #{{ row.id }}</h1>
 <p><a href="/admin/events">Назад</a></p>
 <form class="filters" method="post" action="/admin/events/{{ row.id }}/edit" style="display:block;max-width:720px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <label>Явление
     <select name="phenomenon_id" required>
       {% for p in phenomena %}
